@@ -8,8 +8,9 @@
 
 /** The specification versions these tables follow. */
 export const SPEC_VERSIONS = Object.freeze({
-  ctSegment: '1.3.0',
-  ctCheckpoint: '1.0.0',
+  ctSegment: '1.4.0',
+  ctCheckpoint: '1.1.0',
+  jwks: '1.3.0',
 });
 
 /** FS08-111 as ct-segment.v1 states it: a closed segment holds exactly this many entries. */
@@ -18,11 +19,11 @@ export const ENTRIES_PER_SEGMENT = 10000;
 /**
  * The entry kinds, and what each one's `ref` and `h` must be.
  *
- * ct-segment.v1 1.3.0 closes `kind` to issue, revoke and status. `record` is NOT in 1.3.0: the
- * recording-instant build adds it (a waiver's recording instant, `ref` = the waiver
- * certificate's issue entry, `h` over the entry's own members like a revocation). It is
- * accepted here already, so the mirror does not raise a false incident on the day the first
- * `record` entry is published (plan correction 4).
+ * ct-segment.v1 1.3.0 closes `kind` to issue, revoke and status, and 1.4.0 adds `record` (a
+ * waiver's recording instant, `ref` = the waiver certificate's issue entry, `h` over the
+ * entry's own members like a revocation). The mirror accepted `record` before the
+ * specification had it, so that the first `record` entry could not raise a false incident
+ * (plan correction 4).
  *
  * - `refersTo: null`      the entry references nothing: `ref` must be null.
  * - `refersTo: 'earlier'` `ref` must be the `h` of an EARLIER entry in this log.
@@ -34,7 +35,7 @@ export const ENTRY_KINDS = Object.freeze({
   issue: Object.freeze({ refersTo: null, ownHash: false, since: '1.0.0' }),
   revoke: Object.freeze({ refersTo: 'earlier', ownHash: true, since: '1.0.0' }),
   status: Object.freeze({ refersTo: 'earlier', ownHash: true, since: '1.0.0' }),
-  record: Object.freeze({ refersTo: 'earlier', ownHash: true, since: 'not yet in the specification' }),
+  record: Object.freeze({ refersTo: 'earlier', ownHash: true, since: '1.4.0' }),
 });
 
 /** ct-segment.v1 1.3.0 `$defs.entry.typ`. */
@@ -60,8 +61,12 @@ export const SEGMENT_ALLOWED = Object.freeze([...SEGMENT_MEMBERS, 'generatedAt',
 /** ct-segment.v1 `source`, and the same enum on the key set. */
 export const SOURCES = Object.freeze(['registry-v0', 'sample', 'fixture', 'platform']);
 
-/** ct-checkpoint.v1: the payload's members, in the contract's order. The first four are required. */
-export const CHECKPOINT_MEMBERS = Object.freeze(['asOf', 'headSeq', 'headSegment', 'headSegmentSha256', 'kid', 'iss']);
+/**
+ * ct-checkpoint.v1 (1.1.0): the payload's members, in the contract's order. The first four are
+ * required. `treeSize` and `rootHash` (the RFC 6962 Merkle tree over the log's entries, 1.1.0)
+ * come together or not at all: a checkpoint signed before 1.1.0 carries neither and stays valid.
+ */
+export const CHECKPOINT_MEMBERS = Object.freeze(['asOf', 'headSeq', 'headSegment', 'headSegmentSha256', 'treeSize', 'rootHash', 'kid', 'iss']);
 export const CHECKPOINT_REQUIRED = Object.freeze(['asOf', 'headSeq', 'headSegment', 'headSegmentSha256']);
 
 /** ct-checkpoint.v1 x-psn.signature. */
@@ -81,7 +86,16 @@ export const KID_PATTERN = /^psn-(dev|prod|sandbox)-[0-9]{4}-[0-9]+$/;
 export const JWKS_ALLOWED = Object.freeze(['schemaVersion', 'generatedAt', 'source', 'sandbox', 'keys']);
 export const KEY_MATERIAL = Object.freeze(['kty', 'crv', 'x', 'y', 'kid', 'use', 'alg']);
 export const KEY_STANDING = Object.freeze(['psn:status', 'psn:validityWindow']);
-export const KEY_STATUSES = Object.freeze(['active', 'retired', 'compromised']);
+/**
+ * jwks.v1 `psn:status`, in the schema's order. `pending` (1.2.0) is a key published ahead of its
+ * cut-over and entitled to sign at no instant.
+ */
+export const KEY_STATUSES = Object.freeze(['active', 'retired', 'compromised', 'pending']);
+/** The way a key's standing moves, and never back: pending, then active, then retired or compromised. */
+export const KEY_STANDING_ORDER = Object.freeze(['pending', 'active', 'retired', 'compromised']);
+/** jwks.v1 1.3.0: on a compromised key only, the paths of the incident lists that name it (key-incidents.v1). */
+export const KEY_INCIDENTS = 'psn:incidents';
+export const KEY_INCIDENT_PATH = /^\/ct\/incident-[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$/;
 
 /**
  * The environment fence (the signer's S5 rule): a prod log is signed only under psn-prod-
