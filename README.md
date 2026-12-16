@@ -52,7 +52,9 @@ node --test tests/*.test.mjs                 # the verifier's own tests
 `verify.mjs` prints `every check holds` and exits 0, or prints each failure and exits 1. A line
 marked `pending` is a check that cannot run yet because a copy is still short. The edge caches a
 numbered segment for up to a day, so a segment that just closed may still be served short for
-that long. Pending is not a failure; it is checked again on every run.
+that long. Pending is not a failure; it is checked again on every run. The mirror's own hourly
+run gives a checkpoint's wait a limit ("How the mirror decides what to commit", below);
+`verify.mjs` has no clock of its own and only names the wait.
 
 ### What the verifier checks
 
@@ -94,7 +96,8 @@ The checkpoints:
 - A checkpoint signed under a key the key set calls `pending` is kept and named as a warning on
   every run, until the key set says `active`. A pending key is published ahead of its
   cut-over and is entitled to sign nothing, so the honest way to see this is a key set read
-  from a cache older than the cut-over.
+  from a cache older than the cut-over. 49 hours after the mirror committed the checkpoint,
+  a key set that still says `pending` is an incident.
 - On this repository the kid starts `psn-prod-`. On the dev repository it starts `psn-dev-`.
 - Its file name follows from its signed `asOf` and `headSeq`.
 - **Its `headSegmentSha256` is the SHA-256 of the head segment, cut at `headSeq` and rendered
@@ -106,7 +109,8 @@ The checkpoints:
   [RFC 6962](https://www.rfc-editor.org/rfc/rfc6962) section 2.1, each leaf the canonical
   JSON form ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)) of one entry. `treeSize` is
   always `headSeq` + 1, and the two members come together or not at all. A checkpoint signed
-  before the platform published the tree carries neither, and stays valid. The inclusion and
+  before the platform published the tree carries neither, and stays valid. A checkpoint
+  without the pair after one that carried it is named in a note. The inclusion and
   consistency proofs the platform publishes beside the log (`ct-proof.v1`) are not copied
   here: anyone can compute them from the entries this repository holds.
 - If the entry at `headSeq` is later than `asOf`, that is printed as a note, never a failure.
@@ -180,7 +184,20 @@ that copy, not against this one.
 - **Which segments exist is read from `ct/latest.json`'s `segment` field.** The mirror never
   probes for the next one. A segment that closed must be served closed, and a segment the log
   names must be served at all, within 26 hours of the mirror first seeing a later segment;
-  otherwise it is an incident.
+  otherwise it is an incident. A numbered segment is the segment its path names:
+  `ct/1.json` answering with another segment's document is an incident at once.
+- **A checkpoint may wait for what it commits to, but not for ever.** A checkpoint is
+  mirrored as soon as it is served and its signature verifies, also when the mirror's copy of
+  the log does not reach its head or its tree yet. The platform publishes the entries before
+  the checkpoint, so only a cache can put a checkpoint ahead of the log. The wait is named
+  on every run. If the served log still does not hold those entries 26 hours after the
+  mirror committed the checkpoint, that is an incident: entries a signed checkpoint commits
+  to are not served. For a checkpoint signed under a key the set still calls `pending` the
+  limit is 49 hours: the key set's cache, and a day for the release that says `active`.
+  Two things keep that alarm honest. After a rollover, the 26 hours for a checkpoint in the
+  segment that just closed count from the mirror first seeing the later segment, as for the
+  closed copy itself. And a run that refused a served file for another reason names that
+  reason only: a file the mirror did not take says nothing about what a checkpoint waits for.
 - **A 404 means "not served now"** (a cache can hold an absence for a while). For a file the
   mirror already holds, that holds for the same windows; after them, a 404 is an incident (a
   published file was removed). A 5xx or no answer makes the run skip, green, with a warning.
