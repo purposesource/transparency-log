@@ -9,7 +9,7 @@ A public copy of the Purpose Source transparency log. Each certificate and recor
 - `jwks.json`: the public keys the checkpoints are signed with.
 - `tools/` and `tests/`: the verifier and its tests.
 
-A workflow in this repository reads the log every hour and commits only when it has grown. If the served log ever fails a check, it records the evidence under `incidents/` and opens an issue.
+A workflow in this repository reads the log every hour and commits what is new. It also notes here when it asks Software Heritage for a copy. If the served log ever fails a check, it records the evidence under `incidents/` and opens an issue.
 
 ## Verify it yourself
 
@@ -25,6 +25,8 @@ node --test tests/*.test.mjs                  # the verifier's own tests
 
 The verifier prints `every check holds` and exits 0, or names each failure and exits 1. What it checks, and how the mirror decides what to commit, is in [`HOW-IT-WORKS.md`](HOW-IT-WORKS.md).
 
+The log is empty until the first certificate is issued. To look for one certificate, take the SHA-256 of its signed text and search for it in `ct/`: [step by step](https://purposesource.org/docs/verify#step-3--check-transparency-log-inclusion).
+
 ## Related
 
 [purposesource.org](https://purposesource.org) · [The licence](https://purposesource.org/license) · [The registry](https://purposesource.org/registry) · [Keys and the transparency log](https://purposesource.org/trust/keys) · [Specification](https://github.com/purposesource/spec)
@@ -35,4 +37,4 @@ The log files are public data. The tools are under the Apache License 2.0 ([`too
 
 ---
 
-Kept by the [Purpose Source Association](https://purposesource.org/about), Switzerland. If something here is wrong or unclear, please open an issue.
+Kept by the [Purpose Source Association](https://purposesource.org/about), Switzerland. If something here is wrong or unclear, please open an issue. For a security hole, write to security@purposesource.org instead.
